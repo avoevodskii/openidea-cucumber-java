@@ -1087,7 +1087,8 @@ enum BuildTool {
 
 fn build_scenario_args(tool: BuildTool, feature_rel: &str, line: Option<u32>, runner: Option<&str>) -> Vec<String> {
     let spec = match line {
-        Some(l) => format!("{feature_rel}:{l}"),
+        // IDE lines are 0-based; Cucumber's `file.feature:line` filter is 1-based.
+        Some(l) => format!("{feature_rel}:{}", l + 1),
         None => feature_rel.to_owned(),
     };
     let mut args = Vec::new();
@@ -1358,7 +1359,7 @@ mod tests {
             build_scenario_args(BuildTool::Maven, "src/test/resources/login.feature", Some(4), Some("com.acme.RunCucumberTest")),
             vec![
                 "-Dtest=com.acme.RunCucumberTest".to_owned(),
-                "-Dcucumber.features=src/test/resources/login.feature:4".to_owned()
+                "-Dcucumber.features=src/test/resources/login.feature:5".to_owned()
             ]
         );
         assert_eq!(
