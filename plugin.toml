@@ -1,0 +1,49 @@
+id = "hakanngul.cucumber-java"
+name = "Cucumber Java"
+version = "0.1.0"
+description = "Cucumber/Gherkin support for Java test automation: step completion with snippets, hover documentation, Scenario Outline and data-table checks, Java step-definition generation, formatting, a project step index view, and running scenarios through Maven or Gradle."
+authors = ["Hakan Gül"]
+license = "MIT"
+categories = ["frameworks", "tools"]
+engines.openidea = "^1.24"
+wasm = "dist/plugin.wasm"
+activation = ["on-language:gherkin"]
+
+[capabilities]
+required = ["project.read"]
+optional = ["process:mvn", "process:gradle"]
+
+[capabilities.reasons]
+"process:mvn" = "Runs the Maven test goal when you start a Cucumber feature or scenario from the editor. Without it, authoring and inspection features keep working."
+"process:gradle" = "Runs the Gradle test task when you start a Cucumber feature or scenario from the editor. Without it, authoring and inspection features keep working."
+
+[[contributes.providers]]
+kinds = ["completion", "hover", "diagnostics", "code-actions", "formatting", "document-highlights", "code-lenses", "document-symbols", "gutter-actions"]
+languages = ["gherkin"]
+
+[[contributes.documentIndexers]]
+extensions = ["feature", "java", "kt"]
+
+[[contributes.runConfigurations]]
+files = ["pom.xml", "build.gradle", "build.gradle.kts"]
+
+[[contributes.commands]]
+id = "refresh"
+title = "Cucumber Java: Refresh Project Index"
+category = "Cucumber Java"
+
+[[contributes.commands]]
+id = "reveal"
+title = "Cucumber Java: Open Cucumber Panel"
+category = "Cucumber Java"
+
+[[contributes.commands]]
+id = "run-scenario"
+title = "Cucumber Java: Run Scenario"
+category = "Cucumber Java"
+hidden = true
+
+[[contributes.views]]
+id = "cucumber"
+title = "Cucumber"
+location = "right"
