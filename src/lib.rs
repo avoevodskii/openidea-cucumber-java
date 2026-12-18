@@ -30,8 +30,8 @@ use openidea_plugin::language_features::{
 use openidea_plugin::providers::{CompletionItem, CompletionKind, Document as EdDoc, Providers};
 use openidea_plugin::views::{Body, Button, TreeItem, View, ViewEvent, Viewport, Views};
 use openidea_plugin::{
-    Diagnostic, Error, Event, Invocation, Location, Plugin, PluginRunConfiguration, Position,
-    Project, Range, RelatedInformation, RunConfigurations, Severity, TextEdit, TextQuery, host, register_plugin,
+    Diagnostic, Error, Event, Invocation, Location, Plugin, Position, Project, Range, RelatedInformation, Severity,
+    TextEdit, TextQuery, host, register_plugin,
     text,
 };
 use serde::{Deserialize, Serialize};
@@ -1152,37 +1152,6 @@ fn build_runner_args(tool: BuildTool, runner: &str) -> Vec<String> {
     }
 }
 
-impl RunConfigurations for Main {
-    fn configurations(&mut self, project_root: &str) -> Vec<PluginRunConfiguration> {
-        let project = host::project_of(project_root);
-        let exists = |name: &str| project.as_ref().is_some_and(|p| p.exists(name).unwrap_or(false));
-        let mut out = Vec::new();
-        if exists("pom.xml") {
-            out.push(PluginRunConfiguration {
-                id: "cucumber-mvn".into(),
-                name: "Cucumber tests (Maven)".into(),
-                program: "mvn".into(),
-                args: vec!["test".into()],
-                cwd: None,
-                test: true,
-                framework: None,
-            });
-        }
-        if exists("build.gradle") || exists("build.gradle.kts") {
-            out.push(PluginRunConfiguration {
-                id: "cucumber-gradle".into(),
-                name: "Cucumber tests (Gradle)".into(),
-                program: "gradle".into(),
-                args: vec!["test".into()],
-                cwd: None,
-                test: true,
-                framework: None,
-            });
-        }
-        out
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RunTargetArg {
@@ -1221,9 +1190,16 @@ impl Main {
             let runner = self.cache.runner_class(&root);
             build_scenario_args(tool, &rel, target.line, runner.as_deref())
         };
+        let program = match tool {
+            BuildTool::Maven => "mvn",
+            BuildTool::Gradle => "gradle",
+        };
         host::start_run(config_id, &args, false).map_err(|e| match e {
             Error::Denied(cap) => Error::Failed(format!(
-                "Cucumber Java needs the '{cap}' capability to run tests. Allow it in Settings › Plugins, and make sure the tool is on PATH."
+                "Cucumber Java needs the '{cap}' permission to run tests. Allow it in Settings › Plugins › Cucumber Java, and make sure {program} is on PATH or selected as the executable."
+            )),
+            Error::NotFound(msg) if msg.contains("no owned run configuration") => Error::Failed(format!(
+                "Cucumber Java's run configuration is not active. Allow 'process:{program}' in Settings › Plugins › Cucumber Java (or select the {program} executable) and make sure a pom.xml / build.gradle exists in the project root, then try again."
             )),
             other => other,
         })?;
@@ -1261,8 +1237,7 @@ register_plugin!(
     language_features,
     file_actions,
     indexing,
-    views,
-    run_configurations
+    views
 );
 
 #[cfg(test)]

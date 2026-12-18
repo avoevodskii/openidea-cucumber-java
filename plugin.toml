@@ -31,8 +31,21 @@ languages = ["java", "kotlin"]
 [[contributes.documentIndexers]]
 extensions = ["feature", "java", "kt"]
 
-[[contributes.runConfigurations]]
-files = ["pom.xml", "build.gradle", "build.gradle.kts"]
+[[contributes.runDetectors]]
+id = "cucumber-mvn"
+name = "Cucumber tests (Maven)"
+files = ["pom.xml"]
+command = "mvn"
+args = ["test"]
+test = true
+
+[[contributes.runDetectors]]
+id = "cucumber-gradle"
+name = "Cucumber tests (Gradle)"
+files = ["build.gradle", "build.gradle.kts"]
+command = "gradle"
+args = ["test"]
+test = true
 
 [[contributes.commands]]
 id = "refresh"
