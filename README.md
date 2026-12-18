@@ -71,6 +71,7 @@ Geliştirme sırasında imzasız paket doğrudan kurulabilir; imzalı paketler y
 
 ### Çalıştırma
 
+- TestNG runner örneği: `@CucumberOptions(...) public class RunCucumberTest extends AbstractTestNGCucumberTests {}`. `io.cucumber.testng.AbstractTestNGCucumberTests`, `io.cucumber.testng.CucumberOptions` veya tam nitelikli `@io.cucumber.testng.CucumberOptions` algılanır; TestNG demo projesi: `../saucedemo-cucumber-testng-demo`.
 - Feature satırında **Run Feature** code lens; her senaryo satırında **Run Scenario** gutter düğmesi.
 - Maven: `mvn test -Dcucumber.features=<göreli-yol>[:satır] [-Dtest=<Runner>]`
 - Gradle: `gradle test [--tests <Runner>] -Dcucumber.features=<göreli-yol>[:satır]`
