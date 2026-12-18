@@ -1,0 +1,73 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PUBLISHER: hakanngul
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches plugin.toml
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          grep -q "^version = \"$VERSION\"" plugin.toml
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip2
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install openidea-plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download -R l0ng-ai/openidea --pattern openidea-plugin-linux-x86_64.gz
+          gunzip openidea-plugin-linux-x86_64.gz
+          install -m 755 openidea-plugin-linux-x86_64 /usr/local/bin/openidea-plugin
+
+      - name: Test and build
+        run: |
+          cargo test
+          openidea-plugin build
+
+      - name: Pack and check
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/publisher.key"
+          (umask 077; printf '%s\n' "$OIPLUGIN_KEY" > "$key")
+          openidea-plugin pack . --key "$key" --publisher "$PUBLISHER"
+          rm -f "$key"
+          openidea-plugin check "$PUBLISHER.cucumber-java-$VERSION.oiplugin"
+          echo "PACKAGE=$PUBLISHER.cucumber-java-$VERSION.oiplugin" >> "$GITHUB_ENV"
+          echo "SHA256=$(sha256sum "$PUBLISHER.cucumber-java-$VERSION.oiplugin" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+        env:
+          OIPLUGIN_KEY: ${{ secrets.OIPLUGIN_KEY }}
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$PACKAGE" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$PACKAGE" \
+              --title "Cucumber Java $VERSION" --generate-notes
+          fi
+          echo "Registry entry:"
+          echo "  package: https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$PACKAGE"
+          echo "  sha256: $SHA256"

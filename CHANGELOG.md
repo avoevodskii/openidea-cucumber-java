@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0
+
+- Gherkin (English and Turkish) parsing, formatting, structure symbols and Scenario Outline placeholder highlights.
+- Step completion with Cucumber Expression and regex snippets, hover documentation with captured arguments.
+- Diagnostics: ambiguous steps, Outline missing/unused Examples columns, placeholder misuse, data-table and Examples row cell-count checks.
+- Quick fixes that create Java step definitions in the best matching step class (or a new `src/test/java/steps/StepDefinitions.java`).
+- Cucumber tool window, project index refresh command, and Maven/Gradle run actions for features and scenarios.
