@@ -2,18 +2,18 @@
 
 ## P0 — Topluluk mağazasına yayınla (bekliyor)
 
-- [ ] GitHub'da public kaynak deposu aç: `hakanngul/openidea-cucumber-java` (MIT).
-- [ ] Kalıcı yayıncı anahtarı oluştur (repo dışında sakla):
+- [x] GitHub'da public kaynak deposu aç: `hakanngul/openidea-cucumber-java` (MIT).
+- [x] Kalıcı yayıncı anahtarı oluştur (repo dışında sakla):
       `openidea-plugin keygen ~/.config/openidea-cucumber-java/hakanngul.key`
       (çıkan public key'i kaydet; key dosyasını asla repoya koyma).
-- [ ] İmzalı paketi üret ve doğrula:
+- [x] İmzalı paketi üret ve doğrula:
       `openidea-plugin pack . --key ~/.config/openidea-cucumber-java/hakanngul.key --publisher hakanngul --out dist/hakanngul.cucumber-java-0.1.0.oiplugin`
       `openidea-plugin check dist/hakanngul.cucumber-java-0.1.0.oiplugin`
       `shasum -a 256 dist/hakanngul.cucumber-java-0.1.0.oiplugin`
-- [ ] GitHub Release `v0.1.0` oluştur ve `.oiplugin` paketini ekle:
+- [x] GitHub Release `v0.1.0` oluştur ve `.oiplugin` paketini ekle:
       asset URL `https://github.com/hakanngul/openidea-cucumber-java/releases/download/v0.1.0/hakanngul.cucumber-java-0.1.0.oiplugin`
-- [ ] GitHub Actions için `OIPLUGIN_KEY` secret'ı ekle (release workflow için; anahtar dosyasının içeriği).
-- [ ] `l0ng-ai/openidea-plugins` deposuna PR aç:
+- [x] GitHub Actions için `OIPLUGIN_KEY` secret'ı ekle (release workflow için; anahtar dosyasının içeriği).
+- [x] `l0ng-ai/openidea-plugins` deposuna PR aç: https://github.com/l0ng-ai/openidea-plugins/pull/886
   - `publishers/hakanngul.toml`:
     ```toml
     name = "Hakan Gül"
