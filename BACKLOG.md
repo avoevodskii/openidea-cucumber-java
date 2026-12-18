@@ -36,6 +36,10 @@
 
 ## P1 — Eklenti yol haritası
 
+- [ ] Ayar sayfası (`settings.schema.json`, Settings › Plugins › Cucumber Java):
+      paralel çalıştırma (açık/kapalı + worker sayısı), tag/name filtresi, ek Maven/Gradle argümanları
+      (`-Dheadless=false`, `-P...`, `-Dbase.url=...`). Feature dosyasına özel sözdizimi eklenmeyecek;
+      paralel ayarının TestNG'de runner `@DataProvider(parallel = true)` gerektirdiği belirtilecek.
 - [ ] Test sonuçları paneli: JUnit XML / Surefire raporlarını okuyup son çalıştırma özeti ve başarısız senaryo konumları.
 - [ ] Flaky test geçmişi: son çalıştırmaları saklayıp (storage) durum değişimlerini gösterme.
 - [ ] Allure rapor görüntüleyici / bağlantısı.
