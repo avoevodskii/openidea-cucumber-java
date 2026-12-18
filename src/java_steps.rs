@@ -252,7 +252,7 @@ fn read_package(text: &str) -> Option<String> {
     None
 }
 
-fn find_type_name(text: &str) -> Option<String> {
+fn find_type_with_position(text: &str) -> Option<(String, usize)> {
     let bytes = text.as_bytes();
     for kw in ["class", "interface", "object", "record", "enum"] {
         let mut from = 0usize;
@@ -274,13 +274,40 @@ fn find_type_name(text: &str) -> Option<String> {
                 j += 1;
             }
             let name = &text[start..j];
-            // Skip anonymous/local helper declarations such as `new Object()`: require whitespace after keyword.
             if !name.is_empty() {
-                return Some(name.to_owned());
+                return Some((name.to_owned(), start));
             }
         }
     }
     None
+}
+
+fn find_type_name(text: &str) -> Option<String> {
+    find_type_with_position(text).map(|(name, _)| name)
+}
+
+/// A test runner class (JUnit 4, JUnit Platform Suite or TestNG) together
+/// with the 0-based line of its class declaration.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunnerInfo {
+    pub class: String,
+    pub line: u32,
+}
+
+/// Returns the Cucumber runner class and line for a Java/Kotlin source file,
+/// or `None` when the file does not declare one.
+pub fn cucumber_runner_info(text: &str) -> Option<RunnerInfo> {
+    if !is_cucumber_runner(text) {
+        return None;
+    }
+    let package = read_package(text);
+    let (class, byte) = find_type_with_position(text)?;
+    let (line, _) = line_col(text, byte);
+    let class = match package.filter(|p| !p.is_empty()) {
+        Some(p) => format!("{p}.{class}"),
+        None => class,
+    };
+    Some(RunnerInfo { class, line })
 }
 
 /// Whether a source file declares a Cucumber test runner for JUnit 4,
@@ -665,6 +692,9 @@ public class RunCucumberTest extends AbstractTestNGCucumberTests {
         let parsed = parse_java("/p/RunCucumberTest.java", annotated);
         assert_eq!(parsed.runner_class.as_deref(), Some("com.acme.runners.RunCucumberTest"));
         assert!(parsed.definitions.is_empty());
+        let info = cucumber_runner_info(annotated).expect("runner info");
+        assert_eq!(info.class, "com.acme.runners.RunCucumberTest");
+        assert_eq!(info.line, 7);
 
         let plain_base = "package com.acme;\nimport io.cucumber.testng.AbstractTestNGCucumberTests;\npublic class CucumberTest extends AbstractTestNGCucumberTests {}\n";
         let parsed = parse_java("/p/CucumberTest.java", plain_base);

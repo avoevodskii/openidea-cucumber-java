@@ -72,7 +72,8 @@ Geliştirme sırasında imzasız paket doğrudan kurulabilir; imzalı paketler y
 ### Çalıştırma
 
 - TestNG runner örneği: `@CucumberOptions(...) public class RunCucumberTest extends AbstractTestNGCucumberTests {}`. `io.cucumber.testng.AbstractTestNGCucumberTests`, `io.cucumber.testng.CucumberOptions` veya tam nitelikli `@io.cucumber.testng.CucumberOptions` algılanır; TestNG demo projesi: `../saucedemo-cucumber-testng-demo`.
-- Feature satırında **Run Feature** code lens; her senaryo satırında **Run Scenario** gutter düğmesi.
+- Feature satırında hem **Run Feature** code lens hem de yeşil **Run Feature** gutter düğmesi; her senaryo satırında **Run Scenario** gutter düğmesi.
+- Java/Kotlin Cucumber runner sınıflarında (JUnit 4 `@RunWith(Cucumber.class)`, JUnit Platform `@Suite`/`@IncludeEngines("cucumber")`, TestNG `AbstractTestNGCucumberTests` / `@CucumberOptions`) sınıf satırında **Run Cucumber Tests** code lens ve yeşil gutter düğmesi; tıklayınca Maven `-Dtest=<RunnerFQCN>` / Gradle `--tests <RunnerFQCN>` ile runner sınıfı çalıştırılır.
 - Maven: `mvn test -Dcucumber.features=<göreli-yol>[:satır] [-Dtest=<Runner>]`
 - Gradle: `gradle test [--tests <Runner>] -Dcucumber.features=<göreli-yol>[:satır]`
 - Runner algılama: JUnit 4 (`@RunWith(Cucumber.class)`), JUnit Platform (`@Suite` + `@IncludeEngines("cucumber")` / `io.cucumber.junit.platform.engine`) ve **TestNG** (`extends AbstractTestNGCucumberTests`, `@CucumberOptions` / `io.cucumber.testng.CucumberOptions`).
@@ -117,7 +118,7 @@ Search Everywhere › Actions (`⇧⇧`) altında **Cucumber Java** kategorisind
 ## Geliştirme
 
 ```sh
-cargo test                         # 31 test, MockHost dahil
+cargo test                         # 33 test, MockHost dahil
 openidea-plugin build              # wasm32-wasip2 release + check
 openidea-plugin link .             # Settings › Plugins › Reload from Disk
 openidea-plugin check              # paketi IDE'nin kuracağı gibi doğrular

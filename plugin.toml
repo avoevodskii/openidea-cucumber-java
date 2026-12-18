@@ -24,6 +24,10 @@ optional = ["process:mvn", "process:gradle"]
 kinds = ["completion", "hover", "diagnostics", "code-actions", "formatting", "document-highlights", "code-lenses", "document-symbols", "gutter-actions"]
 languages = ["gherkin"]
 
+[[contributes.providers]]
+kinds = ["code-lenses", "gutter-actions"]
+languages = ["java", "kotlin"]
+
 [[contributes.documentIndexers]]
 extensions = ["feature", "java", "kt"]
 

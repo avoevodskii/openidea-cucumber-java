@@ -8,7 +8,7 @@ mod format;
 mod gherkin;
 mod java_steps;
 
-use cache::{CucumberCache, file_stem, is_feature_path, relative_to};
+use cache::{CucumberCache, file_stem, is_feature_path, is_java_path, relative_to};
 use cucumber_expr::{match_step, snippet_for_pattern};
 use format::{FormatSettings, format_feature};
 use gherkin::{
@@ -16,8 +16,8 @@ use gherkin::{
     step_at_line, step_line_info, utf16_len,
 };
 use java_steps::{
-    GeneratedStep, StepDefinition, append_steps_to_java, existing_method_names, generate_step_with_annotation,
-    new_step_file,
+    GeneratedStep, StepDefinition, append_steps_to_java, cucumber_runner_info, existing_method_names,
+    generate_step_with_annotation, new_step_file,
 };
 
 use openidea_plugin::diagnostics::DiagnosticsProvider;
@@ -795,6 +795,20 @@ impl LanguageFeatures for Main {
     }
 
     fn code_lenses(&mut self, doc: &EdDoc) -> Vec<CodeLens> {
+        if is_java_path(&doc.path) || matches!(doc.language.as_str(), "java" | "kotlin") {
+            let Some(info) = cucumber_runner_info(&doc.text) else { return Vec::new() };
+            let line = doc.text.split('\n').nth(info.line as usize).unwrap_or("");
+            let arg = serde_json::json!({ "path": doc.path, "runnerClass": info.class }).to_string();
+            return vec![CodeLens {
+                range: Range::new(
+                    Position::new(info.line, 0),
+                    Position::new(info.line, utf16_len(line.trim_end_matches('\r'))),
+                ),
+                title: "Run Cucumber Tests".into(),
+                command: "run-scenario".into(),
+                argument: Some(arg),
+            }];
+        }
         if !is_feature_path(&doc.path) && doc.language != "gherkin" {
             return Vec::new();
         }
@@ -820,11 +834,32 @@ impl LanguageFeatures for Main {
     }
 
     fn gutter_actions(&mut self, doc: &EdDoc) -> Vec<GutterAction> {
+        if is_java_path(&doc.path) || matches!(doc.language.as_str(), "java" | "kotlin") {
+            let Some(info) = cucumber_runner_info(&doc.text) else { return Vec::new() };
+            let arg = serde_json::json!({ "path": doc.path, "runnerClass": info.class }).to_string();
+            return vec![GutterAction {
+                line: info.line,
+                icon: Some("run".into()),
+                tooltip: "Run Cucumber Tests".into(),
+                command: "run-scenario".into(),
+                argument: Some(arg),
+            }];
+        }
         if !is_feature_path(&doc.path) && doc.language != "gherkin" {
             return Vec::new();
         }
         let parsed = parse_feature(&doc.text);
         let mut out = Vec::new();
+        if let Some(feature) = &parsed.feature {
+            let arg = serde_json::json!({ "path": doc.path }).to_string();
+            out.push(GutterAction {
+                line: feature.line,
+                icon: Some("run".into()),
+                tooltip: "Run Feature".into(),
+                command: "run-scenario".into(),
+                argument: Some(arg),
+            });
+        }
         for sc in &parsed.scenarios {
             if sc.kind == ScenarioKind::Background {
                 continue;
@@ -1110,6 +1145,13 @@ fn build_scenario_args(tool: BuildTool, feature_rel: &str, line: Option<u32>, ru
     args
 }
 
+fn build_runner_args(tool: BuildTool, runner: &str) -> Vec<String> {
+    match tool {
+        BuildTool::Maven => vec![format!("-Dtest={runner}")],
+        BuildTool::Gradle => vec!["--tests".to_owned(), runner.to_owned()],
+    }
+}
+
 impl RunConfigurations for Main {
     fn configurations(&mut self, project_root: &str) -> Vec<PluginRunConfiguration> {
         let project = host::project_of(project_root);
@@ -1142,10 +1184,13 @@ impl RunConfigurations for Main {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct RunTargetArg {
     path: String,
     #[serde(default)]
     line: Option<u32>,
+    #[serde(default)]
+    runner_class: Option<String>,
 }
 
 impl Main {
@@ -1155,7 +1200,6 @@ impl Main {
             serde_json::from_str(raw).map_err(|e| Error::Invalid(format!("bad run argument: {e}")))?;
         let project = ctx.project().or_else(|| host::project_of(&target.path)).ok_or("Open a project first")?;
         let root = project.root()?;
-        let rel = relative_to(&target.path, &root);
         let (tool, config_id) = if project.exists("pom.xml").unwrap_or(false) {
             (BuildTool::Maven, "cucumber-mvn")
         } else if project.exists("build.gradle").unwrap_or(false)
@@ -1167,11 +1211,16 @@ impl Main {
                 "Cucumber Java: no pom.xml or build.gradle found in the project root".into(),
             ));
         };
-        if self.cache.java.is_empty() {
-            let _ = self.scan_java_candidates(&project, &root);
-        }
-        let runner = self.cache.runner_class(&root);
-        let args = build_scenario_args(tool, &rel, target.line, runner.as_deref());
+        let args = if let Some(runner) = target.runner_class.as_deref().filter(|r| !r.is_empty()) {
+            build_runner_args(tool, runner)
+        } else {
+            if self.cache.java.is_empty() {
+                let _ = self.scan_java_candidates(&project, &root);
+            }
+            let rel = relative_to(&target.path, &root);
+            let runner = self.cache.runner_class(&root);
+            build_scenario_args(tool, &rel, target.line, runner.as_deref())
+        };
         host::start_run(config_id, &args, false).map_err(|e| match e {
             Error::Denied(cap) => Error::Failed(format!(
                 "Cucumber Java needs the '{cap}' capability to run tests. Allow it in Settings › Plugins, and make sure the tool is on PATH."
@@ -1349,8 +1398,53 @@ mod tests {
         assert_eq!(lenses.len(), 1);
         assert_eq!(lenses[0].title, "Run Feature");
         let gutter = main.gutter_actions(&doc);
+        assert_eq!(gutter.len(), 2);
+        assert_eq!(gutter[0].line, 0);
+        assert_eq!(gutter[0].tooltip, "Run Feature");
+        assert_eq!(gutter[1].line, 2);
+        assert!(gutter[1].tooltip.starts_with("Run Scenario"));
+    }
+
+    #[test]
+    fn cucumber_runner_java_file_gets_run_lens_and_gutter() {
+        let runner = r#"package com.acme.runners;
+
+import io.cucumber.testng.AbstractTestNGCucumberTests;
+import io.cucumber.testng.CucumberOptions;
+
+@CucumberOptions(features = "classpath:features", glue = "com.acme")
+public class RunCucumberTest extends AbstractTestNGCucumberTests {
+}
+"#;
+        let doc = EdDoc {
+            path: "/p/src/test/java/com/acme/runners/RunCucumberTest.java".into(),
+            language: "java".into(),
+            version: 1,
+            text: runner.into(),
+        };
+        let mut main = Main::default();
+        let lenses = main.code_lenses(&doc);
+        assert_eq!(lenses.len(), 1);
+        assert_eq!(lenses[0].title, "Run Cucumber Tests");
+        assert_eq!(lenses[0].command, "run-scenario");
+        assert!(lenses[0].argument.as_deref().unwrap().contains("\"runnerClass\":\"com.acme.runners.RunCucumberTest\""));
+        let gutter = main.gutter_actions(&doc);
         assert_eq!(gutter.len(), 1);
-        assert_eq!(gutter[0].line, 2);
+        assert_eq!(gutter[0].line, 6);
+        assert_eq!(gutter[0].icon.as_deref(), Some("run"));
+        assert_eq!(gutter[0].command, "run-scenario");
+    }
+
+    #[test]
+    fn runner_arguments_filter_the_runner_class() {
+        assert_eq!(
+            build_runner_args(BuildTool::Maven, "com.acme.RunCucumberTest"),
+            vec!["-Dtest=com.acme.RunCucumberTest".to_owned()]
+        );
+        assert_eq!(
+            build_runner_args(BuildTool::Gradle, "com.acme.RunCucumberTest"),
+            vec!["--tests".to_owned(), "com.acme.RunCucumberTest".to_owned()]
+        );
     }
 
     #[test]
