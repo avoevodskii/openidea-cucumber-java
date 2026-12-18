@@ -40,7 +40,7 @@
 - [ ] Flaky test geçmişi: son çalıştırmaları saklayıp (storage) durum değişimlerini gösterme.
 - [ ] Allure rapor görüntüleyici / bağlantısı.
 - [ ] CI (GitHub Actions, Jenkins vb.) sonuçlarını çekme (isteğe bağlı `net:` izniyle).
-- [ ] TestNG desteği ve Java sınıfı/runner algılamasının genişletilmesi.
+- [x] TestNG desteği: `AbstractTestNGCucumberTests` / `CucumberOptions` runner algılaması ve Maven/Gradle filtreleri.
 
 ## P2 — Demo proje
 

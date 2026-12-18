@@ -283,11 +283,28 @@ fn find_type_name(text: &str) -> Option<String> {
     None
 }
 
+/// Whether a source file declares a Cucumber test runner for JUnit 4,
+/// JUnit Platform Suite or TestNG.
+fn is_cucumber_runner(text: &str) -> bool {
+    let junit4 = text.contains("@RunWith") && text.contains("Cucumber");
+    let junit_platform = (text.contains("@Suite") || text.contains("IncludeEngines"))
+        && (text.contains("IncludeEngines(\"cucumber\")")
+            || text.contains("IncludeEngines(\"cucumber-junit-platform-engine\")")
+            || text.contains("io.cucumber.junit.platform.engine"));
+    let testng = text.contains("AbstractTestNGCucumberTests")
+        || text.contains("io.cucumber.testng")
+        || text.contains("@CucumberOptions");
+    let annotated = text.contains("@Cucumber");
+    junit4 || junit_platform || testng || annotated
+}
+
 /// Parses a Java or Kotlin source file for Cucumber step annotations and runner classes.
 pub fn parse_java(path: &str, text: &str) -> ParsedJava {
     let package = read_package(text);
     let class_name = find_type_name(text);
     let looks_relevant = text.contains("io.cucumber")
+        || text.contains("AbstractTestNGCucumberTests")
+        || text.contains("@CucumberOptions")
         || text.contains("@Given(")
         || text.contains("@When(")
         || text.contains("@Then(")
@@ -300,13 +317,7 @@ pub fn parse_java(path: &str, text: &str) -> ParsedJava {
         return ParsedJava { path: path.to_owned(), package, class_name, runner_class: None, definitions: Vec::new() };
     }
 
-    let is_runner = class_name.is_some()
-        && (text.contains("@RunWith")
-            || text.contains("@Cucumber")
-            || text.contains("IncludeEngines(\"cucumber\")")
-            || text.contains("IncludeEngines(\"cucumber-junit-platform-engine\")")
-            || text.contains("io.cucumber.junit.platform.engine"))
-        && (text.contains("Cucumber") || text.contains("cucumber"));
+    let is_runner = class_name.is_some() && is_cucumber_runner(text);
     let runner_class = if is_runner {
         class_name.as_ref().map(|c| match &package {
             Some(p) => format!("{p}.{c}"),
@@ -632,6 +643,46 @@ public class RunCucumberTest {
         let plain = parse_java("/p/UserService.java", "package com.acme;\npublic class UserService {}\n");
         assert!(plain.definitions.is_empty());
         assert!(plain.runner_class.is_none());
+    }
+
+    #[test]
+    fn detects_testng_runner_classes() {
+        let annotated = r#"package com.acme.runners;
+
+import io.cucumber.testng.AbstractTestNGCucumberTests;
+import io.cucumber.testng.CucumberOptions;
+import org.testng.annotations.DataProvider;
+
+@CucumberOptions(features = "classpath:features", glue = "com.acme")
+public class RunCucumberTest extends AbstractTestNGCucumberTests {
+    @Override
+    @DataProvider(parallel = false)
+    public Object[][] scenarios() {
+        return super.scenarios();
+    }
+}
+"#;
+        let parsed = parse_java("/p/RunCucumberTest.java", annotated);
+        assert_eq!(parsed.runner_class.as_deref(), Some("com.acme.runners.RunCucumberTest"));
+        assert!(parsed.definitions.is_empty());
+
+        let plain_base = "package com.acme;\nimport io.cucumber.testng.AbstractTestNGCucumberTests;\npublic class CucumberTest extends AbstractTestNGCucumberTests {}\n";
+        let parsed = parse_java("/p/CucumberTest.java", plain_base);
+        assert_eq!(parsed.runner_class.as_deref(), Some("com.acme.CucumberTest"));
+
+        let fully_qualified = "package com.acme;\n@io.cucumber.testng.CucumberOptions(features = \"classpath:features\")\npublic class CucumberIT {}\n";
+        let parsed = parse_java("/p/CucumberIT.java", fully_qualified);
+        assert_eq!(parsed.runner_class.as_deref(), Some("com.acme.CucumberIT"));
+
+        let step_class = r#"package com.acme.steps;
+import io.cucumber.java.en.Given;
+public class LoginSteps {
+    @Given("a step")
+    public void aStep() {}
+}
+"#;
+        let parsed = parse_java("/p/LoginSteps.java", step_class);
+        assert!(parsed.runner_class.is_none());
     }
 
     #[test]

@@ -74,7 +74,7 @@ Geliştirme sırasında imzasız paket doğrudan kurulabilir; imzalı paketler y
 - Feature satırında **Run Feature** code lens; her senaryo satırında **Run Scenario** gutter düğmesi.
 - Maven: `mvn test -Dcucumber.features=<göreli-yol>[:satır] [-Dtest=<Runner>]`
 - Gradle: `gradle test [--tests <Runner>] -Dcucumber.features=<göreli-yol>[:satır]`
-- Runner algılama: `@RunWith(Cucumber.class)`, `@Cucumber`, `@Suite` + `@IncludeEngines("cucumber")` veya `io.cucumber.junit.platform.engine`.
+- Runner algılama: JUnit 4 (`@RunWith(Cucumber.class)`), JUnit Platform (`@Suite` + `@IncludeEngines("cucumber")` / `io.cucumber.junit.platform.engine`) ve **TestNG** (`extends AbstractTestNGCucumberTests`, `@CucumberOptions` / `io.cucumber.testng.CucumberOptions`).
 - Gradle'da `-Dcucumber.features` sistem özelliğinin test JVM'ine aktarılması için projenin test görevinde `systemProperties System.properties` benzeri ayar gerekebilir.
 - Runner bulunamazsa yalnızca `-Dcucumber.features` eklenir; projenin varsayılan test görevi çalışır ve bu sistem özelliğine göre filtreleme yapması beklenir.
 
@@ -110,12 +110,13 @@ Search Everywhere › Actions (`⇧⇧`) altında **Cucumber Java** kategorisind
 - Dil desteği İngilizce ve Türkçe Gherkin anahtar kelimeleriyle sınırlıdır.
 - Regex adım desenleri Rust `regex` motoruyla eşlenir; lookaround/geri referans gibi ileri regex özellikleri eşleşmez. Cucumber Expression'lar desteklenir.
 - Java analizi hafif tarama + önbellek tabanlıdır; JDT LS'e bağımlı değildir.
-- Çalıştırma yalnızca Maven/Gradle köklerinde desteklenir; özel CI/TestNG/Allure entegrasyonları henüz yoktur.
+- Çalıştırma yalnızca Maven/Gradle köklerinde desteklenir; özel CI/Allure entegrasyonları henüz yoktur.
+- TestNG runner'ları (`AbstractTestNGCucumberTests`) algılanır ve Maven/Gradle test filtrelerine eklenir; `testng.xml` suite dosyaları ayrıca okunmaz.
 
 ## Geliştirme
 
 ```sh
-cargo test                         # 30 test, MockHost dahil
+cargo test                         # 31 test, MockHost dahil
 openidea-plugin build              # wasm32-wasip2 release + check
 openidea-plugin link .             # Settings › Plugins › Reload from Disk
 openidea-plugin check              # paketi IDE'nin kuracağı gibi doğrular
