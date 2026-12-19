@@ -1,0 +1,171 @@
+/* Cucumber panel: the feature tree. Colours come from the IDE theme (openidea-theme.css);
+   the fallbacks keep the page readable in a plain browser. */
+
+:root {
+  color-scheme: light dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 13px/1.45 var(--openidea-font-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  color: var(--openidea-fg, #dfe1e5);
+  background: var(--openidea-bg, #1e1f22);
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+/* header */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--openidea-border, #3c3f41);
+}
+.icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.icon:hover { background: var(--openidea-bg-hover, #393b40); border-color: var(--openidea-border, #3c3f41); }
+
+.status {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--openidea-fg-muted, #8c8f96);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notice {
+  padding: 10px;
+  color: var(--openidea-fg-muted, #8c8f96);
+  line-height: 1.5;
+}
+.notice[hidden] { display: none; }
+
+/* tree */
+.tree { padding: 4px 6px 16px; }
+
+.node { min-width: 0; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  outline: none;
+}
+.row:hover { background: var(--openidea-bg-hover, #393b40); }
+.row:focus-visible { box-shadow: 0 0 0 1px var(--openidea-accent, #4f8cff); }
+
+.toggle {
+  flex: none;
+  width: 12px;
+  text-align: center;
+  color: var(--openidea-fg-muted, #8c8f96);
+  font-size: 10px;
+}
+
+.feature-row .name { font-weight: 600; }
+.feature-row .file,
+.background-row .name { color: var(--openidea-fg-muted, #8c8f96); }
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 11px/1.6 var(--openidea-font-mono, ui-monospace, Menlo, monospace);
+  color: var(--openidea-fg-muted, #8c8f96);
+}
+
+.kwlabel { font-weight: 600; flex: none; }
+.count {
+  margin-left: auto;
+  flex: none;
+  font: 11px var(--openidea-font-mono, ui-monospace, Menlo, monospace);
+  color: var(--openidea-fg-muted, #8c8f96);
+}
+
+.children {
+  margin: 1px 0 4px 12px;
+  padding-left: 10px;
+  border-left: 1px solid var(--openidea-border, #3c3f41);
+}
+
+/* steps */
+.step-row .text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kw { flex: none; font-weight: 600; width: 44px; }
+.kw.Given { color: var(--openidea-success, #6aab73); }
+.kw.When { color: #cf8e6d; }
+.kw.Then { color: var(--openidea-info, #56a8f5); }
+.kw.And, .kw.But { color: #9ea3ad; }
+.q { color: #e8c07d; }
+
+/* "→ :8": the line the click opens, shown 1-based like the editor's gutter */
+.goto {
+  flex: none;
+  font: 11px var(--openidea-font-mono, ui-monospace, Menlo, monospace);
+  color: var(--openidea-fg-muted, #8c8f96);
+  opacity: 0.35;
+  white-space: nowrap;
+}
+.row:hover .goto,
+.row:focus-visible .goto { opacity: 1; color: var(--openidea-accent, #4f8cff); }
+
+/* run / open actions: always visible but quiet, full strength on hover */
+.acts {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 6px;
+  opacity: 0.55;
+}
+.row:hover .acts,
+.row:focus-within .acts { opacity: 1; }
+.act {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.act:hover {
+  background: var(--openidea-bg-selected, #2f3b52);
+  border-color: var(--openidea-border, #3c3f41);
+}
+.act.run { color: var(--openidea-success, #6aab73); }
+.act:focus-visible { outline: 1px solid var(--openidea-accent, #4f8cff); }

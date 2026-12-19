@@ -3,12 +3,14 @@
 //! generation, formatting, a project step index and scenario run integration.
 
 mod cache;
+mod panel;
 mod cucumber_expr;
 mod format;
 mod gherkin;
 mod java_steps;
 
-use cache::{CucumberCache, file_stem, is_feature_path, is_java_path, relative_to};
+use cache::{CucumberCache, is_feature_path, is_java_path, relative_to};
+use serde_json::json;
 use cucumber_expr::{match_step, snippet_for_pattern};
 use format::{FormatSettings, format_feature};
 use gherkin::{
@@ -28,7 +30,8 @@ use openidea_plugin::language_features::{
     CodeLens, DocumentSymbol, FormatOptions, GutterAction, Highlight, LanguageFeatures,
 };
 use openidea_plugin::providers::{CompletionItem, CompletionKind, Document as EdDoc, Providers};
-use openidea_plugin::views::{Body, Button, TreeItem, View, ViewEvent, Viewport, Views};
+use openidea_plugin::views::{View, ViewEvent, Viewport, Views};
+use panel::PageMessage;
 use openidea_plugin::{
     Diagnostic, Error, Event, Invocation, Location, Plugin, Position, Project, Range, RelatedInformation, Severity,
     TextEdit, TextQuery, host, register_plugin,
@@ -172,7 +175,7 @@ impl Main {
         let project = ctx.project().ok_or("Open a project first")?;
         let root = project.root()?;
         let (features, defs) = self.scan_project(&project, &root)?;
-        host::refresh_view("cucumber");
+        self.send_tree(ctx)?;
         Ok(Some(format!("Cucumber Java: indexed {features} feature file(s) and {defs} step definition(s).")))
     }
 }
@@ -1009,106 +1012,69 @@ impl FileActions for Main {
 
 // ------------------------------------------------------------------ views
 
-#[derive(Serialize, Deserialize)]
-struct NavKey {
-    path: String,
-    line: u32,
-    column: u32,
-}
-
-fn nav_key(path: &str, line: u32, column: u32) -> String {
-    serde_json::to_string(&NavKey { path: path.to_owned(), line, column }).unwrap_or_default()
-}
-
 impl Views for Main {
-    fn render(&mut self, view: &str, _viewport: Option<Viewport>, ctx: &Invocation) -> Result<View, Error> {
-        if view != "cucumber" {
+    fn render(&mut self, view: &str, _viewport: Option<Viewport>, _ctx: &Invocation) -> Result<View, Error> {
+        if view != panel::VIEW {
             return Err(Error::NotFound(view.to_owned()));
         }
+        // The panel is a web view: the IDE shows its page, not a rendered view.
+        Ok(View::message("The Cucumber panel opens in its web view."))
+    }
+
+    fn handle(&mut self, view: &str, event: ViewEvent, ctx: &Invocation) -> Result<(), Error> {
+        if view != panel::VIEW {
+            return Ok(());
+        }
+        let ViewEvent::Message(text) = event else {
+            return Ok(());
+        };
+        let Some(message) = panel::parse_message(&text) else {
+            return Ok(());
+        };
+        match message {
+            PageMessage::Ready => self.send_tree(ctx)?,
+            PageMessage::Refresh => {
+                if let Some(project) = ctx.project() {
+                    let root = project.root()?;
+                    let _ = self.scan_project(&project, &root);
+                }
+                self.send_tree(ctx)?;
+            }
+            PageMessage::Open { path, line } => host::open_location(&path, line, 0)?,
+            PageMessage::Run { path, line } => {
+                let arg = json!({ "path": path, "line": line }).to_string();
+                if let Err(e) = self.run_scenario_command(ctx, Some(&arg)) {
+                    host::post_view_message(panel::VIEW, &panel::notice_message(&e.to_string()))?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Main {
+    /// Sends the project's features to the panel page; a no-op when no page is listening.
+    fn send_tree(&mut self, ctx: &Invocation) -> Result<(), Error> {
         let Some(project) = ctx.project() else {
-            return Ok(View::message("Open a project to see its Cucumber features."));
+            return host::post_view_message(panel::VIEW, &panel::notice_message("Open a project to see its Cucumber features."));
         };
         let root = project.root()?;
         if self.cache.features(Some(&root)).is_empty() && !self.scanned.contains(&root) {
             let _ = self.scan_project(&project, &root);
         }
         let features = self.cache.features(Some(&root));
-        if features.is_empty() {
-            return Ok(View::new(Body::Message(
-                "No .feature files found in this project. Create one with File › New or use Refresh.".into(),
-            ))
-            .button(Button::new("refresh", "Refresh").icon("refresh")));
-        }
-        let mut items: Vec<TreeItem> = Vec::new();
-        let mut scenario_count = 0usize;
-        for (path, parsed) in &features {
-            let rel = relative_to(path, &root);
-            let feature_name = parsed
-                .feature
-                .as_ref()
-                .map(|f| f.name.clone())
-                .filter(|n| !n.is_empty())
-                .unwrap_or_else(|| file_stem(path));
-            let feature_line = parsed.feature.as_ref().map_or(0, |f| f.line);
-            let feature_key = nav_key(path, feature_line, 0);
-            items.push(
-                TreeItem::new(&feature_key, &feature_name)
-                    .detail(&rel)
-                    .expandable(true),
-            );
-            for sc in &parsed.scenarios {
-                scenario_count += 1;
-                let sc_label = if sc.kind == ScenarioKind::Background {
-                    "Background".to_owned()
-                } else if sc.name.is_empty() {
-                    sc.keyword.clone()
-                } else {
-                    format!("{}: {}", sc.keyword, sc.name)
-                };
-                let sc_key = nav_key(path, sc.line, 0);
-                items.push(
-                    TreeItem::new(&sc_key, &sc_label)
-                        .parent(&feature_key)
-                        .detail(&rel)
-                        .expandable(true),
-                );
-                for step in &sc.steps {
-                    let step_key = nav_key(path, step.line, 0);
-                    items.push(
-                        TreeItem::new(&step_key, &format!("{} {}", step.keyword, step.text))
-                            .parent(&sc_key)
-                            .detail(&rel),
-                    );
-                }
-            }
-        }
-        let (feature_count, _, def_count) = self.cache.counts(Some(&root));
-        let status = format!("{feature_count} features · {scenario_count} scenarios · {def_count} step definitions");
-        Ok(View::new(Body::Tree(items))
-            .button(Button::new("refresh", "Refresh").icon("refresh"))
-            .status(&status))
-    }
-
-    fn handle(&mut self, view: &str, event: ViewEvent, ctx: &Invocation) -> Result<(), Error> {
-        if view != "cucumber" {
-            return Ok(());
-        }
-        match event {
-            ViewEvent::Button(id) if id == "refresh" => {
-                if let Some(project) = ctx.project() {
-                    let root = project.root()?;
-                    let _ = self.scan_project(&project, &root);
-                    host::refresh_view("cucumber");
-                }
-            }
-            ViewEvent::Activate(key) => {
-                if let Ok(nav) = serde_json::from_str::<NavKey>(&key) {
-                    host::open_location(&nav.path, nav.line, nav.column)?;
-                }
-            }
-            _ => {}
-        }
-        Ok(())
+        let message = if features.is_empty() {
+            panel::notice_message("No .feature files found in this project. Create one with File › New, then press Refresh.")
+        } else {
+            let scenario_count: usize = features
+                .iter()
+                .map(|(_, parsed)| parsed.scenarios.iter().filter(|s| s.kind != ScenarioKind::Background).count())
+                .sum();
+            let (feature_count, _, def_count) = self.cache.counts(Some(&root));
+            let status = format!("{feature_count} features · {scenario_count} scenarios · {def_count} step definitions");
+            panel::tree_message(&features, &root, &status)
+        };
+        host::post_view_message(panel::VIEW, &message)
     }
 }
 
@@ -1219,7 +1185,7 @@ impl Plugin for Main {
             "refresh" => self.refresh_command(ctx),
             "run-scenario" => self.run_scenario_command(ctx, arg),
             "reveal" => {
-                host::reveal_view("cucumber")?;
+                host::reveal_view(panel::VIEW)?;
                 Ok(None)
             }
             _ => Err(Error::NotFound(format!("command {id}"))),
@@ -1506,5 +1472,57 @@ public class RunCucumberTest extends AbstractTestNGCucumberTests {
         assert_eq!(undefined.len(), 1);
         assert_eq!(undefined[0].annotation, "Then");
         assert_eq!(undefined[0].text, "a new thing happens");
+    }
+}
+
+#[cfg(test)]
+mod panel_tests {
+    use super::*;
+    use openidea_plugin::mock::MockHost;
+
+    fn setup() -> MockHost {
+        let host = MockHost::install().with_capabilities(&["project.read"]);
+        host.set_project_root(Some("/p"));
+        host.add_file("pom.xml", "<project/>");
+        host.add_file(
+            "/p/src/test/resources/login.feature",
+            "Feature: Login\n\n  Scenario: Works\n    When I log in\n",
+        );
+        host
+    }
+
+    fn last_view_message(host: &MockHost) -> serde_json::Value {
+        let (view, msg) = host.view_messages().last().cloned().expect("a message to the panel");
+        assert_eq!(view, panel::VIEW);
+        serde_json::from_str(&msg).unwrap()
+    }
+
+    #[test]
+    fn ready_sends_the_tree_and_open_jumps_to_the_line() {
+        let host = setup();
+        let inv = host.invocation();
+        let mut main = Main::default();
+        main.handle(panel::VIEW, ViewEvent::Message(r#"{"type":"ready"}"#.into()), &inv).unwrap();
+        let tree = last_view_message(&host);
+        assert_eq!(tree["type"], "tree");
+        assert_eq!(tree["features"][0]["name"], "Login");
+        assert_eq!(tree["features"][0]["scenarios"][0]["steps"][0]["line"], 3);
+
+        let open = r#"{"type":"open","path":"/p/src/test/resources/login.feature","line":3}"#;
+        main.handle(panel::VIEW, ViewEvent::Message(open.into()), &inv).unwrap();
+        assert_eq!(host.opened_locations().last().cloned(), Some(("/p/src/test/resources/login.feature".into(), 3, 0)));
+    }
+
+    #[test]
+    fn run_failure_is_reported_to_the_page() {
+        let host = setup();
+        let inv = host.invocation();
+        let mut main = Main::default();
+        let run = r#"{"type":"run","path":"/p/src/test/resources/login.feature","line":3}"#;
+        main.handle(panel::VIEW, ViewEvent::Message(run.into()), &inv).unwrap();
+        let notice = last_view_message(&host);
+        assert_eq!(notice["type"], "notice");
+        // The mock has no run configuration registered, so the run fails; the page must hear about it.
+        assert!(!notice["text"].as_str().unwrap().is_empty(), "{notice}");
     }
 }

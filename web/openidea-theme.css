@@ -1,0 +1,36 @@
+/*
+ * Maps the VS Code theme variables used by inspector.css onto the OpenIDEA web-view
+ * theme variables (documented in the plugin API: "HTML bodies" / "Web views").
+ * The page follows the IDE theme without reloading.
+ */
+:root {
+  --vscode-editor-background: var(--openidea-bg);
+  --vscode-sideBar-background: var(--openidea-bg-elevated);
+  --vscode-foreground: var(--openidea-fg);
+  --vscode-descriptionForeground: var(--openidea-fg-muted);
+  --vscode-panel-border: var(--openidea-border);
+  --vscode-focusBorder: var(--openidea-accent);
+  --vscode-button-background: var(--openidea-accent);
+  --vscode-button-foreground: var(--openidea-fg-on-accent);
+  --vscode-button-hoverBackground: var(--openidea-accent);
+  --vscode-button-secondaryBackground: var(--openidea-bg-hover);
+  --vscode-button-secondaryForeground: var(--openidea-fg);
+  --vscode-list-hoverBackground: var(--openidea-bg-hover);
+  --vscode-list-activeSelectionBackground: var(--openidea-bg-selected);
+  --vscode-list-activeSelectionForeground: var(--openidea-fg-strong);
+  --vscode-input-background: var(--openidea-bg-input);
+  --vscode-input-border: var(--openidea-border);
+  --vscode-badge-background: var(--openidea-bg-selected);
+  --vscode-badge-foreground: var(--openidea-fg-strong);
+  --vscode-charts-green: var(--openidea-success);
+  --vscode-charts-yellow: var(--openidea-warning);
+  --vscode-errorForeground: var(--openidea-danger);
+  --vscode-charts-blue: var(--openidea-info);
+  --vscode-charts-purple: var(--openidea-accent);
+  --vscode-charts-orange: var(--openidea-warning);
+  --vscode-textLink-foreground: var(--openidea-link);
+  --vscode-notifications-background: var(--openidea-bg-elevated);
+  --vscode-notifications-foreground: var(--openidea-fg);
+  --vscode-font-family: var(--openidea-font-ui);
+  --vscode-editor-font-family: var(--openidea-font-mono);
+}
