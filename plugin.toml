@@ -1,11 +1,11 @@
 id = "hakanngul.cucumber-java"
 name = "Cucumber Java"
-version = "0.1.0"
+version = "0.1.1"
 description = "Cucumber/Gherkin support for Java test automation: step completion with snippets, hover documentation, Scenario Outline and data-table checks, Java step-definition generation, formatting, a project step index view, and running scenarios through Maven or Gradle."
 authors = ["Hakan Gül"]
 homepage = "https://github.com/hakanngul/openidea-cucumber-java"
 license = "MIT"
-change-notes = "0.1.0 — first release: Gherkin step completion with snippets, hover documentation, Scenario Outline/data-table checks, Java step-definition generation, formatting, project step index view, and Maven/Gradle scenario runs."
+change-notes = "0.1.1 — the Cucumber panel is a web view: a feature tree where a click on any Given/When/Then opens its line in the editor, and each feature and scenario has a Run button (Maven or Gradle)."
 icon = "icon.svg"
 categories = ["frameworks", "tools"]
 engines.openidea = "^1.24"
@@ -66,4 +66,6 @@ hidden = true
 [[contributes.views]]
 id = "cucumber"
 title = "Cucumber"
+icon = "icon.svg"
 location = "right"
+web = "web/index.html"
