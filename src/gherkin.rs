@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 pub enum Dialect {
     English,
     Turkish,
+    Russian,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +241,9 @@ pub fn detect_dialect(text: &str) -> Dialect {
                 if code.eq_ignore_ascii_case("tr") {
                     return Dialect::Turkish;
                 }
+                if code.eq_ignore_ascii_case("ru") {
+                    return Dialect::Russian;
+                }
             }
             continue;
         }
@@ -274,6 +278,22 @@ fn header_keywords(dialect: Dialect) -> &'static [(&'static str, HeaderKind)] {
             ("Arka Plan", HeaderKind::Background),
             ("Örnek", HeaderKind::Scenario),
             ("Kural", HeaderKind::Rule),
+        ],
+        Dialect::Russian => &[
+            ("Структура сценария", HeaderKind::Outline),
+            ("Шаблон сценария", HeaderKind::Outline),
+            ("Примеры", HeaderKind::Examples),
+            ("Значения", HeaderKind::Examples),
+            ("Пример", HeaderKind::Scenario),
+            ("Сценарий", HeaderKind::Scenario),
+            ("Предыстория", HeaderKind::Background),
+            ("Контекст", HeaderKind::Background),
+            ("Функциональность", HeaderKind::Feature),
+            ("Функция", HeaderKind::Feature),
+            ("Функционал", HeaderKind::Feature),
+            ("Свойство", HeaderKind::Feature),
+            ("Фича", HeaderKind::Feature),
+            ("Правило", HeaderKind::Rule),
         ],
     }
 }
@@ -356,6 +376,23 @@ fn step_keywords(dialect: Dialect) -> &'static [(&'static str, StepKind)] {
             ("Ama", StepKind::But),
             ("Zaten", StepKind::Given),
             ("Ve", StepKind::And),
+            ("*", StepKind::Star),
+        ],
+        Dialect::Russian => &[
+            ("Допустим", StepKind::Given),
+            ("Дано", StepKind::Given),
+            ("Пусть", StepKind::Given),
+            ("Когда", StepKind::When),
+            ("Если", StepKind::When),
+            ("То", StepKind::Then),
+            ("Затем", StepKind::Then),
+            ("Тогда", StepKind::Then),
+            ("И", StepKind::And),
+            ("К тому же", StepKind::And),
+            ("Также", StepKind::And),
+            ("Но", StepKind::But),
+            ("А", StepKind::But),
+            ("Иначе", StepKind::But),
             ("*", StepKind::Star),
         ],
     }
@@ -891,6 +928,20 @@ Feature: Login
         assert_eq!(f.scenarios[0].steps[0].kind, StepKind::Given);
         assert_eq!(f.scenarios[0].steps[0].text, "kullanıcı giriş yapar");
         assert_eq!(f.scenarios[0].steps[1].kind, StepKind::Then);
+    }
+
+    #[test]
+    fn parses_russian_dialect() {
+        let text = "#language:ru\nФункциональность: Вход\n  Сценарий: Успешный вход\n    Дано пользователь открывает страницу\n    Когда пользователь вводит данные\n    Тогда панель видна\n";
+        let f = parse_feature(text);
+        assert_eq!(f.dialect, Dialect::Russian);
+        assert_eq!(f.feature.unwrap().name, "Вход");
+        assert_eq!(f.scenarios.len(), 1);
+        assert_eq!(f.scenarios[0].steps.len(), 3);
+        assert_eq!(f.scenarios[0].steps[0].kind, StepKind::Given);
+        assert_eq!(f.scenarios[0].steps[0].text, "пользователь открывает страницу");
+        assert_eq!(f.scenarios[0].steps[1].kind, StepKind::When);
+        assert_eq!(f.scenarios[0].steps[2].kind, StepKind::Then);
     }
 
     #[test]
